@@ -6,8 +6,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
+from ad_framework.audio_generator import AudioGeneratorError, generate_audio_track
 from ad_framework.frame_generator import FrameGeneratorError, generate_shot_frames
 from ad_framework.models import (
+    AudioTrack,
+    AudioTrackRequest,
     ShotFrames,
     ShotFramesRequest,
     ShotPlan,
@@ -66,4 +69,12 @@ async def create_shot_videos(request: ShotVideosRequest) -> list[ShotVideo]:
     try:
         return await generate_shot_videos(request.plan, request.frames)
     except VideoGeneratorError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/audio-track", response_model=AudioTrack)
+async def create_audio_track(request: AudioTrackRequest) -> AudioTrack:
+    try:
+        return await generate_audio_track(request)
+    except AudioGeneratorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
