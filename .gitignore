@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+
+# Generated pipeline outputs
+ad_data/shot_plan.json
+ad_data/frames/
+
+# Claude Code local state and worktrees
+.claude/
+
+# CodeGraph local index
+.codegraph/

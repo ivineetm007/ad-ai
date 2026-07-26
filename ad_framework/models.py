@@ -1,0 +1,84 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+DEFAULT_ROUTER_MODEL = "google/gemini-2.5-flash"
+SHOT_DURATION_SECONDS = 3.0
+
+CameraMovement = Literal[
+    "static",
+    "zoom_in",
+    "zoom_out",
+    "pan_left",
+    "pan_right",
+    "tilt_up",
+    "tilt_down",
+    "dolly_in",
+    "dolly_out",
+    "orbit",
+    "crane",
+    "handheld",
+]
+
+Transition = Literal["cut", "fade", "dissolve", "whip_pan", "match_cut", "none"]
+
+
+class ShotPlanRequest(BaseModel):
+    description: str = Field(..., description="Short description of the product")
+    image_urls: list[str] = Field(
+        default_factory=list, description="URLs of the product images"
+    )
+    total_duration_seconds: int = Field(
+        default=20, gt=0, description="Target length of the final ad"
+    )
+    aspect_ratio: Literal["9:16", "16:9", "1:1"] = "9:16"
+    num_shots: int | None = Field(
+        default=None, gt=0, description="Fixed shot count; None lets the LLM decide"
+    )
+    model: str = Field(
+        default=DEFAULT_ROUTER_MODEL,
+        description="OpenRouter model id used by the fal router",
+    )
+
+
+class CameraDirective(BaseModel):
+    movement: CameraMovement
+    speed: Literal["slow", "medium", "fast"]
+
+
+class Shot(BaseModel):
+    index: int
+    duration_seconds: float
+    start_image_prompt: str = Field(
+        ..., description="Prompt to create this shot's start frame"
+    )
+    end_image_prompt: str = Field(
+        ...,
+        description="Prompt describing the frame after the shot's motion completes",
+    )
+    reference_image_index: int | None = Field(
+        default=None, description="Index into the user's image_urls this shot is based on"
+    )
+    motion_description: str = Field(
+        ..., description="How subject/scene motion evolves across the shot's frames"
+    )
+    camera: CameraDirective
+    transition_to_next: Transition
+    video_prompt: str = Field(
+        ..., description="Combined prompt ready for an image-to-video model"
+    )
+
+
+class ShotPlan(BaseModel):
+    concept: str = Field(..., description="Overall creative idea of the ad")
+    total_duration_seconds: float
+    aspect_ratio: str
+    shots: list[Shot]
+
+
+class ShotFrames(BaseModel):
+    shot_index: int
+    first_frame_url: str
+    last_frame_url: str
+    first_frame_path: str | None = None
+    last_frame_path: str | None = None
