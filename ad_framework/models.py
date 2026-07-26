@@ -76,6 +76,16 @@ class ShotPlan(BaseModel):
     shots: list[Shot]
 
 
+class ShotFramesRequest(BaseModel):
+    plan: ShotPlan
+    product_image_urls: list[str] = Field(
+        default_factory=list, description="URLs of the product images the plan references"
+    )
+    description: str | None = Field(
+        default=None, description="Optional ad brief used as global context for frame prompts"
+    )
+
+
 class ShotFrames(BaseModel):
     shot_index: int
     first_frame_url: str

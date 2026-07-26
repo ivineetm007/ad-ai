@@ -6,7 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
-from ad_framework.models import ShotPlan, ShotPlanRequest
+from ad_framework.frame_generator import FrameGeneratorError, generate_shot_frames
+from ad_framework.models import ShotFrames, ShotFramesRequest, ShotPlan, ShotPlanRequest
 from ad_framework.shot_planner import ShotPlannerError, plan_shots
 
 load_dotenv()  # project root .env, if any
@@ -37,4 +38,16 @@ async def create_shot_plan(request: ShotPlanRequest) -> ShotPlan:
     try:
         return await plan_shots(request)
     except ShotPlannerError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/shot-frames", response_model=list[ShotFrames])
+async def create_shot_frames(request: ShotFramesRequest) -> list[ShotFrames]:
+    try:
+        return await generate_shot_frames(
+            request.plan,
+            product_image_urls=request.product_image_urls,
+            description=request.description,
+        )
+    except FrameGeneratorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc

@@ -1,14 +1,16 @@
 """Generate the first and last frame image for every shot in a shot plan.
 
-Internal pipeline module (no HTTP endpoint). For each shot:
-- first frame: text-to-image (fal-ai/flux/dev), or an edit of the referenced
-  product image (fal-ai/nano-banana/edit) when the shot references one
-- last frame: an edit of the first frame (fal-ai/nano-banana/edit), so both
+For each shot:
+- first frame: text-to-image (fal-ai/nano-banana-2), or an edit of the
+  referenced product image (fal-ai/nano-banana-2/edit) when the shot
+  references one
+- last frame: an edit of the first frame (fal-ai/nano-banana-2/edit), so both
   frames stay visually consistent for first/last-frame video models
 
 Test harness:
     uv run python -m ad_framework.frame_generator ad_data/shot_plan.json \
-        --images https://... --out-dir ad_data/frames --limit 2
+        --images ad_data/demo_image.jpg --description ad_data/description.md \
+        --only 3 5
 """
 
 import argparse
@@ -21,12 +23,11 @@ import fal_client
 import httpx
 from dotenv import load_dotenv
 
+from ad_framework.media import ensure_image_urls
 from ad_framework.models import Shot, ShotFrames, ShotPlan
 
-TEXT_TO_IMAGE_ENDPOINT = "fal-ai/flux/dev"
-IMAGE_EDIT_ENDPOINT = "fal-ai/nano-banana/edit"
-
-FLUX_IMAGE_SIZE = {"9:16": "portrait_16_9", "16:9": "landscape_16_9", "1:1": "square_hd"}
+TEXT_TO_IMAGE_ENDPOINT = "fal-ai/nano-banana-2"
+IMAGE_EDIT_ENDPOINT = "fal-ai/nano-banana-2/edit"
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ async def generate_shot_frames(
     product_image_urls: list[str] | None = None,
     out_dir: Path | None = None,
     concurrency: int = 3,
+    description: str | None = None,
 ) -> list[ShotFrames]:
     """Generate first/last frames for every shot; optionally download to out_dir."""
     product_image_urls = product_image_urls or []
@@ -47,7 +49,9 @@ async def generate_shot_frames(
 
     async def run_shot(shot: Shot) -> ShotFrames:
         async with semaphore:
-            return await _generate_frames_for_shot(shot, plan.aspect_ratio, product_image_urls)
+            return await _generate_frames_for_shot(
+                shot, plan.aspect_ratio, product_image_urls, description
+            )
 
     frames = list(await asyncio.gather(*(run_shot(shot) for shot in plan.shots)))
 
@@ -56,8 +60,17 @@ async def generate_shot_frames(
     return frames
 
 
+def _with_context(prompt: str, description: str | None) -> str:
+    if not description:
+        return prompt
+    return (
+        f"Ad brief for context (style, brand and casting only):\n{description}\n\n"
+        f"Generate this exact frame: {prompt}"
+    )
+
+
 async def _generate_frames_for_shot(
-    shot: Shot, aspect_ratio: str, product_image_urls: list[str]
+    shot: Shot, aspect_ratio: str, product_image_urls: list[str], description: str | None
 ) -> ShotFrames:
     reference_url = None
     if shot.reference_image_index is not None and shot.reference_image_index < len(
@@ -68,14 +81,17 @@ async def _generate_frames_for_shot(
     if reference_url:
         first_url = await _edit_image(
             image_urls=[reference_url],
-            prompt=(
-                "Using the product from this image, create this ad shot frame: "
-                f"{shot.start_image_prompt}"
+            prompt=_with_context(
+                "Using the exact product packaging from this image, create this ad "
+                f"shot frame: {shot.start_image_prompt}",
+                description,
             ),
             aspect_ratio=aspect_ratio,
         )
     else:
-        first_url = await _text_to_image(shot.start_image_prompt, aspect_ratio)
+        first_url = await _text_to_image(
+            _with_context(shot.start_image_prompt, description), aspect_ratio
+        )
 
     last_url = await _edit_image(
         image_urls=[first_url],
@@ -96,7 +112,7 @@ async def _text_to_image(prompt: str, aspect_ratio: str) -> str:
         TEXT_TO_IMAGE_ENDPOINT,
         {
             "prompt": prompt,
-            "image_size": FLUX_IMAGE_SIZE.get(aspect_ratio, "portrait_16_9"),
+            "aspect_ratio": aspect_ratio,
             "num_images": 1,
         },
     )
@@ -149,9 +165,11 @@ async def _download_frames(frames: list[ShotFrames], out_dir: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate first/last frames for a shot plan")
     parser.add_argument("shot_plan", help="Path to shot_plan.json from the shot planner")
-    parser.add_argument("--images", nargs="*", default=[], help="Product image URLs")
+    parser.add_argument("--images", nargs="*", default=[], help="Product image URLs or local paths")
+    parser.add_argument("--description", default=None, help="Ad brief file used as global context")
     parser.add_argument("--out-dir", default=None, help="Directory for downloaded frames (default: <plan dir>/frames)")
     parser.add_argument("--limit", type=int, default=None, help="Only process the first N shots")
+    parser.add_argument("--only", type=int, nargs="*", default=None, help="Only process these shot indices")
     parser.add_argument("--concurrency", type=int, default=3)
     args = parser.parse_args()
 
@@ -161,21 +179,32 @@ def main() -> None:
 
     plan_path = Path(args.shot_plan)
     plan = ShotPlan.model_validate_json(plan_path.read_text())
+    if args.only is not None:
+        plan.shots = [shot for shot in plan.shots if shot.index in set(args.only)]
     if args.limit is not None:
         plan.shots = plan.shots[: args.limit]
 
-    out_dir = Path(args.out_dir) if args.out_dir else plan_path.parent / "frames"
-    frames = asyncio.run(
-        generate_shot_frames(
+    description = Path(args.description).read_text() if args.description else None
+
+    async def run() -> list[ShotFrames]:
+        image_urls = await ensure_image_urls(args.images)
+        return await generate_shot_frames(
             plan,
-            product_image_urls=args.images,
+            product_image_urls=image_urls,
             out_dir=out_dir,
             concurrency=args.concurrency,
+            description=description,
         )
-    )
+
+    out_dir = Path(args.out_dir) if args.out_dir else plan_path.parent / "frames"
+    frames = asyncio.run(run())
 
     manifest = out_dir / "frames.json"
-    manifest.write_text(json.dumps([f.model_dump() for f in frames], indent=2))
+    entries: dict[int, dict] = {}
+    if manifest.exists():
+        entries = {e["shot_index"]: e for e in json.loads(manifest.read_text())}
+    entries.update({f.shot_index: f.model_dump() for f in frames})
+    manifest.write_text(json.dumps([entries[i] for i in sorted(entries)], indent=2))
     print(f"{len(frames)} shot(s) done -> frames in {out_dir}, manifest at {manifest}")
 
 
