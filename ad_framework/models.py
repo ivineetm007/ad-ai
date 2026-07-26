@@ -92,3 +92,18 @@ class ShotFrames(BaseModel):
     last_frame_url: str
     first_frame_path: str | None = None
     last_frame_path: str | None = None
+
+
+class ShotVideosRequest(BaseModel):
+    plan: ShotPlan
+    frames: list[ShotFrames] = Field(
+        ..., description="Generated first/last frames for the shots to render"
+    )
+
+
+class ShotVideo(BaseModel):
+    shot_index: int
+    video_url: str = Field(..., description="Final clip, trimmed to the shot's planned duration")
+    source_video_url: str = Field(..., description="Raw untrimmed output of the video model")
+    duration_seconds: float
+    video_path: str | None = None

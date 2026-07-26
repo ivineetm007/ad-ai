@@ -7,8 +7,16 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
 from ad_framework.frame_generator import FrameGeneratorError, generate_shot_frames
-from ad_framework.models import ShotFrames, ShotFramesRequest, ShotPlan, ShotPlanRequest
+from ad_framework.models import (
+    ShotFrames,
+    ShotFramesRequest,
+    ShotPlan,
+    ShotPlanRequest,
+    ShotVideo,
+    ShotVideosRequest,
+)
 from ad_framework.shot_planner import ShotPlannerError, plan_shots
+from ad_framework.video_generator import VideoGeneratorError, generate_shot_videos
 
 load_dotenv()  # project root .env, if any
 load_dotenv(Path(__file__).with_name(".env"))
@@ -50,4 +58,12 @@ async def create_shot_frames(request: ShotFramesRequest) -> list[ShotFrames]:
             description=request.description,
         )
     except FrameGeneratorError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/shot-videos", response_model=list[ShotVideo])
+async def create_shot_videos(request: ShotVideosRequest) -> list[ShotVideo]:
+    try:
+        return await generate_shot_videos(request.plan, request.frames)
+    except VideoGeneratorError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
