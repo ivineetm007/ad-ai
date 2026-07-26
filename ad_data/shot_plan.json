@@ -1,0 +1,119 @@
+{
+  "concept": "A compelling narrative that contrasts the purity of Mom's Mixes with the adulteration in the spice industry, highlighting the brand's commitment to tradition, quality, and consumer well-being through cinematic visuals.",
+  "total_duration_seconds": 24.0,
+  "aspect_ratio": "9:16",
+  "shots": [
+    {
+      "index": 0,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A blurred stack of news articles on a table, with headlines partially visible, some with subtle red warning highlights. The text is indistinct but suggests 'spice investigation' and 'health risk'. The scene is dimly lit to evoke a serious tone.",
+      "end_image_prompt": "A blurred stack of news articles on a table, with headlines partially visible, some with subtle red warning highlights. The text is indistinct but suggests 'spice investigation' and 'health risk'. The scene is dimly lit to evoke a serious tone. A single headline, slightly more in focus, points to 'adulterated spices'.",
+      "reference_image_index": null,
+      "motion_description": "The camera slowly pans across the blurred news articles, highlighting different headlines one by one, with a subtle red tint appearing on each focused headline.",
+      "camera": {
+        "movement": "pan_right",
+        "speed": "slow"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A slow pan right across a dimly lit table with blurred news articles, subtly highlighting headlines about 'spice investigation' and 'health risk' with a red tint."
+    },
+    {
+      "index": 1,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "An aerial cinematic view of a vibrant, verdant landscape of India, with outlines of different regions subtly visible. No spices are present yet.",
+      "end_image_prompt": "An aerial cinematic view of a vibrant, verdant landscape of India, with outlines of different regions subtly visible. Animated icons representing turmeric, red chilli, coriander, cumin, and black pepper have appeared across different regions.",
+      "reference_image_index": null,
+      "motion_description": "Animated icons of various spices (turmeric, red chilli, coriander, cumin, black pepper) subtly appear and spread across different regions of the map of India.",
+      "camera": {
+        "movement": "static",
+        "speed": "slow"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A static aerial cinematic view of India's verdant landscape, with animated icons of turmeric, red chilli, coriander, cumin, and black pepper subtly appearing and spreading across different regions."
+    },
+    {
+      "index": 2,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A beautiful, close-up shot of a mother's hands gently adding a spoonful of vibrant red spice to a simmering pan on a stovetop. Steam rises softly. The kitchen is warm and inviting.",
+      "end_image_prompt": "A beautiful, close-up shot of a mother's hands gently adding a spoonful of vibrant red spice to a simmering pan on a stovetop. Steam rises softly. The kitchen is warm and inviting, but a very subtle, almost imperceptible red tint or warning overlay has begun to appear over the spice.",
+      "reference_image_index": null,
+      "motion_description": "The spice falls into the pan. As it settles, a very subtle, almost imperceptible red tint or warning overlay slowly emerges over the spice, hinting at adulteration.",
+      "camera": {
+        "movement": "zoom_in",
+        "speed": "slow"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A slow zoom-in on a mother's hands adding vibrant red spice to a simmering pan. As the spice settles, a subtle, almost imperceptible red tint slowly emerges over it."
+    },
+    {
+      "index": 3,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A slightly low-angle hero shot of the 'Mom's Mixes' product packaging, brightly lit and in sharp focus, surrounded by an artful arrangement of whole, raw spices like turmeric roots, red chilies, coriander seeds, cumin seeds, and black peppercorns on a rustic wooden surface. The on-screen text 'Pure \u2022 Authentic \u2022 Farm Fresh' is subtly integrated below the product.",
+      "end_image_prompt": "A close-up, slightly elevated shot of the 'Mom's Mixes' product packaging, brightly lit and in sharp focus, with the whole, raw spices surrounding it now slightly more visible and glistening, emphasizing their freshness. The on-screen text 'Pure \u2022 Authentic \u2022 Farm Fresh' is clearly visible below the product.",
+      "reference_image_index": 0,
+      "motion_description": "The camera slowly orbits the product, revealing more of the vibrant whole spices surrounding it, making them appear to glisten with freshness.",
+      "camera": {
+        "movement": "orbit",
+        "speed": "slow"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A slow orbit around the brightly lit 'Mom's Mixes' product packaging, showcasing the surrounding vibrant whole spices that glisten with freshness. On-screen text: 'Pure \u2022 Authentic \u2022 Farm Fresh'."
+    },
+    {
+      "index": 4,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A close-up shot of weathered hands carefully selecting and picking bright red chili peppers from a lush green plant in a sunny field. The farmer's face is partially visible, showing concentration.",
+      "end_image_prompt": "A close-up shot of weathered hands carefully selecting and picking black peppercorns from a vine in a sunny field, with other whole spices like turmeric roots and coriander seeds visible in the background, suggesting a continuous harvest.",
+      "reference_image_index": null,
+      "motion_description": "A rapid montage of close-up shots showing different farmers' hands harvesting various spices: turmeric, red chilies, coriander, cumin, and black pepper. Each spice transitions quickly to the next, emphasizing careful selection.",
+      "camera": {
+        "movement": "handheld",
+        "speed": "fast"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A fast-paced, handheld montage of close-up shots: weathered hands carefully harvesting bright red chili peppers, then turmeric roots, then coriander seeds, then cumin seeds, and finally black peppercorns from plants in sunny fields."
+    },
+    {
+      "index": 5,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A serene, well-lit shot of a mother figure, wearing protective gloves and a hair cap, gently pouring freshly ground turmeric powder from a traditional stone grinder into a clean, clear glass jar. The setting is a hygienic, modern kitchen.",
+      "end_image_prompt": "A serene, well-lit shot of a mother figure, wearing protective gloves and a hair cap, carefully sealing a 'Mom's Mixes' spice pouch, with other neatly packed pouches visible in the background. The setting is a hygienic, modern kitchen.",
+      "reference_image_index": null,
+      "motion_description": "The camera tilts down from the grinding process to show the mother figure meticulously packing and sealing the spices into 'Mom's Mixes' pouches, emphasizing care and hygiene.",
+      "camera": {
+        "movement": "tilt_down",
+        "speed": "medium"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A medium-speed tilt-down shot: a mother figure in protective gear gently pouring ground turmeric into a jar, then meticulously packing and sealing 'Mom's Mixes' spice pouches in a hygienic kitchen."
+    },
+    {
+      "index": 6,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A beautifully plated, vibrant Indian curry dish, steaming gently, with fresh herbs as garnish, presented on a rustic wooden table. The lighting is warm and inviting, emphasizing deliciousness.",
+      "end_image_prompt": "A beautifully plated, vibrant Indian curry dish, steaming gently, with fresh herbs as garnish, presented on a rustic wooden table. The camera has slightly zoomed out, revealing a mother figure smiling warmly as she serves a portion of the dish.",
+      "reference_image_index": null,
+      "motion_description": "The camera slowly zooms out from the delicious dish to reveal a mother figure smiling warmly as she serves it, symbolizing 'Authentic Taste' and 'Mother's Trust'.",
+      "camera": {
+        "movement": "zoom_out",
+        "speed": "slow"
+      },
+      "transition_to_next": "cut",
+      "video_prompt": "A slow zoom-out from a beautifully plated, steaming Indian curry dish, revealing a mother figure smiling warmly as she serves it."
+    },
+    {
+      "index": 7,
+      "duration_seconds": 3.0,
+      "start_image_prompt": "A wide shot of a multi-generational Indian family happily gathered around a dining table, sharing a meal. The setting is a warm, traditional kitchen, with soft natural light streaming in. On-screen text: 'Choose Pure. Choose Authentic. Choose Mom\u2019s Mixes.' at the bottom.",
+      "end_image_prompt": "A wide shot of a multi-generational Indian family happily gathered around a dining table, sharing a meal. The setting is a warm, traditional kitchen, with soft natural light streaming in. The Mom's Mixes product is subtly visible on the table. On-screen text: 'Shop Now: Momsmixes.com' is prominently displayed at the bottom, replacing the previous text.",
+      "reference_image_index": 0,
+      "motion_description": "The camera slowly cranes up, creating a wider view of the happy family meal, then subtly dollies in towards the table where a Mom's Mixes product is visible, emphasizing the blend of tradition and product presence. The on-screen text smoothly transitions from 'Choose Pure. Choose Authentic. Choose Mom\u2019s Mixes.' to 'Shop Now: Momsmixes.com'.",
+      "camera": {
+        "movement": "crane",
+        "speed": "slow"
+      },
+      "transition_to_next": "none",
+      "video_prompt": "A slow crane up, then subtle dolly-in, of a happy multi-generational Indian family around a dining table in a warm, traditional kitchen. A Mom's Mixes product is subtly visible. On-screen text transitions from 'Choose Pure. Choose Authentic. Choose Mom\u2019s Mixes.' to 'Shop Now: Momsmixes.com'."
+    }
+  ]
+}

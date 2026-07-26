@@ -13,8 +13,7 @@ wheels/
 .env
 
 # Generated pipeline outputs
-ad_data/shot_plan.json
-ad_data/frames/
+
 
 # Claude Code local state and worktrees
 .claude/
