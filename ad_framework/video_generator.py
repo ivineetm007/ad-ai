@@ -4,7 +4,8 @@ For each shot:
 - clip: first/last-frame image-to-video (fal-ai/kling-video/v2.5-turbo/pro),
   driven by the shot plan's video_prompt
 - trim: Kling only outputs 5s/10s clips, so each clip is cut down to the
-  shot's planned duration server-side (fal-ai/ffmpeg-api/compose)
+  shot's planned duration with local ffmpeg (must be on PATH), then uploaded
+  back to fal's CDN so results stay URL-based
 
 Test harness:
     uv run python -m ad_framework.video_generator ad_data/shot_plan.json \
@@ -15,6 +16,7 @@ import argparse
 import asyncio
 import json
 import logging
+import tempfile
 from pathlib import Path
 
 import fal_client
@@ -24,7 +26,6 @@ from dotenv import load_dotenv
 from ad_framework.models import Shot, ShotFrames, ShotPlan, ShotVideo
 
 VIDEO_ENDPOINT = "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
-FFMPEG_COMPOSE_ENDPOINT = "fal-ai/ffmpeg-api/compose"
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +76,7 @@ async def _generate_video_for_shot(shot: Shot, shot_frames: ShotFrames) -> ShotV
         raise VideoGeneratorError(f"{VIDEO_ENDPOINT} returned no video")
 
     if shot.duration_seconds < generated_seconds:
-        video_url = await _trim_video(source_url, int(shot.duration_seconds * 1000))
+        video_url = await _trim_video(source_url, shot.duration_seconds)
         duration = shot.duration_seconds
     else:
         video_url = source_url
@@ -90,25 +91,26 @@ async def _generate_video_for_shot(shot: Shot, shot_frames: ShotFrames) -> ShotV
     )
 
 
-async def _trim_video(video_url: str, duration_ms: int) -> str:
-    result = await _subscribe(
-        FFMPEG_COMPOSE_ENDPOINT,
-        {
-            "tracks": [
-                {
-                    "id": "video",
-                    "type": "video",
-                    "keyframes": [
-                        {"url": video_url, "timestamp": 0, "duration": duration_ms}
-                    ],
-                }
-            ]
-        },
-    )
-    trimmed_url = result.get("video_url")
-    if not trimmed_url:
-        raise VideoGeneratorError(f"{FFMPEG_COMPOSE_ENDPOINT} returned no video")
-    return trimmed_url
+async def _trim_video(video_url: str, duration_seconds: float) -> str:
+    async with httpx.AsyncClient(timeout=300) as client:
+        response = await client.get(video_url)
+        response.raise_for_status()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "source.mp4"
+        trimmed = Path(tmp) / "trimmed.mp4"
+        source.write_bytes(response.content)
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-y", "-i", str(source), "-t", str(duration_seconds),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+            "-c:a", "copy", "-movflags", "+faststart", str(trimmed),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        _, stderr = await process.communicate()
+        if process.returncode != 0:
+            raise VideoGeneratorError(f"ffmpeg trim failed: {stderr.decode()[-500:]}")
+        return await fal_client.upload_file_async(str(trimmed))
 
 
 async def _subscribe(endpoint: str, arguments: dict) -> dict:
