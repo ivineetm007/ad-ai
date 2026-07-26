@@ -6,9 +6,11 @@ brief like ad_data/description.md.
 
 The TTS endpoint does not report how long the read is, so the track is probed
 with local ffprobe (same ffmpeg dependency video_generator already needs). Give
---target-duration or --fit-to-plan and the track comes out at exactly that
-length (3 s x number of shots for a plan): a too-long read is re-read faster,
-then time-compressed with ffmpeg; a short read is padded with silence.
+--target-duration, --num-shots or --fit-to-plan and the track comes out at
+exactly that length (3 s x number of shots for a plan). A read that cannot fit
+at a natural pace is first condensed by an LLM to fewer words (disable with
+--no-condense), then nudged up to at most 1.1x speed; ffmpeg closes any small
+remainder, and a short read is padded with silence.
 
 Test harness:
     uv run python -m ad_framework.audio_generator \
@@ -29,16 +31,19 @@ import httpx
 from dotenv import load_dotenv
 
 from ad_framework.models import (
+    DEFAULT_ROUTER_MODEL,
     DEFAULT_TTS_VOICE,
-    TTS_SPEED_RANGE,
     AudioTrack,
     AudioTrackRequest,
     ShotPlan,
 )
 
 TTS_ENDPOINT = "fal-ai/elevenlabs/tts/multilingual-v2"
+ROUTER_ENDPOINT = "openrouter/router"
 MAX_DIALOGUE_CHARS = 5000
 DURATION_TOLERANCE_SECONDS = 0.05
+MAX_FIT_SPEED = 1.1  # fastest read that still sounds natural
+MAX_CONDENSE_ATTEMPTS = 2
 
 logger = logging.getLogger(__name__)
 
@@ -57,13 +62,21 @@ async def generate_audio_track(
             f"{TTS_ENDPOINT} takes at most {MAX_DIALOGUE_CHARS} in one call"
         )
 
+    dialogue = request.dialogue
     speed = request.speed
-    audio_url, data = await _synthesize(request, speed)
+    audio_url, data = await _synthesize(dialogue, request, speed)
     duration = await _probe_duration(data)
 
     target = request.resolved_target_duration()
     if target is not None and duration > target:
-        faster = min(max(speed * duration / target, TTS_SPEED_RANGE[0]), TTS_SPEED_RANGE[1])
+        if request.condense_dialogue:
+            for _ in range(MAX_CONDENSE_ATTEMPTS):
+                if duration <= target:
+                    break
+                dialogue = await _condense_dialogue(dialogue, duration, target, request.model)
+                audio_url, data = await _synthesize(dialogue, request, speed)
+                duration = await _probe_duration(data)
+        faster = min(speed * duration / target, max(MAX_FIT_SPEED, speed))
         if faster > speed:
             logger.info(
                 "Track is %.1fs but the ad is %.1fs; re-reading at speed %.2f",
@@ -72,13 +85,13 @@ async def generate_audio_track(
                 faster,
             )
             speed = faster
-            audio_url, data = await _synthesize(request, speed)
+            audio_url, data = await _synthesize(dialogue, request, speed)
             duration = await _probe_duration(data)
     if target is not None and abs(duration - target) > DURATION_TOLERANCE_SECONDS:
-        if duration > target:
+        if duration > target * 1.1:
             logger.warning(
                 "Compressing a %.1fs read into %.1fs; speech will sound rushed - "
-                "consider trimming the dialogue",
+                "trim the dialogue or allow condensing",
                 duration,
                 target,
             )
@@ -90,7 +103,7 @@ async def generate_audio_track(
         duration_seconds=duration,
         voice=request.voice,
         speed=speed,
-        dialogue=request.dialogue,
+        dialogue=dialogue,
     )
 
     if out_dir is not None:
@@ -98,10 +111,12 @@ async def generate_audio_track(
     return track
 
 
-async def _synthesize(request: AudioTrackRequest, speed: float) -> tuple[str, bytes]:
+async def _synthesize(
+    dialogue: str, request: AudioTrackRequest, speed: float
+) -> tuple[str, bytes]:
     """Read the dialogue at speed; returns the fal URL and the downloaded bytes."""
     arguments = {
-        "text": request.dialogue,
+        "text": dialogue,
         "voice": request.voice,
         "speed": speed,
         "stability": request.stability,
@@ -120,6 +135,40 @@ async def _synthesize(request: AudioTrackRequest, speed: float) -> tuple[str, by
         response = await client.get(audio_url)
         response.raise_for_status()
     return audio_url, response.content
+
+
+async def _condense_dialogue(
+    dialogue: str, duration: float, target: float, model: str
+) -> str:
+    """Ask the LLM to shorten the script so it fits target seconds at a natural pace."""
+    words = len(dialogue.split())
+    max_words = max(10, int(words * target / duration * 0.92))
+    logger.info(
+        "A %.1fs read cannot fit %.1fs at a natural pace; condensing the script "
+        "from %d to ~%d words",
+        duration,
+        target,
+        words,
+        max_words,
+    )
+    prompt = (
+        f"This ad voiceover script takes {duration:.1f} seconds to read aloud, but the "
+        f"ad is only {target:.1f} seconds long.\n"
+        f"Rewrite it in at most {max_words} words so it fits at a natural speaking pace.\n"
+        "Keep the same message, order and tone, and keep every brand and product name.\n"
+        "Respond with ONLY the rewritten script as plain text - no quotes, no commentary.\n\n"
+        f"Script:\n{dialogue}"
+    )
+    result = await _subscribe(
+        ROUTER_ENDPOINT,
+        {"prompt": prompt, "model": model, "temperature": 0.7, "max_tokens": 2048},
+    )
+    if result.get("error"):
+        raise AudioGeneratorError(f"fal router returned an error: {result['error']}")
+    output = (result.get("output") or "").strip()
+    if not output:
+        raise AudioGeneratorError("fal router returned an empty condensed script")
+    return output
 
 
 async def _conform_duration(
@@ -229,6 +278,8 @@ def main() -> None:
     fit.add_argument("--target-duration", type=float, default=None, help="Conform the track to exactly this many seconds")
     fit.add_argument("--num-shots", type=int, default=None, help="Conform the track to num_shots x 3s shots")
     fit.add_argument("--fit-to-plan", default=None, help="Conform the track to a shot_plan.json's total duration")
+    parser.add_argument("--no-condense", action="store_true", help="Never shorten the dialogue; fit by speed/compression alone")
+    parser.add_argument("--model", default=DEFAULT_ROUTER_MODEL, help="OpenRouter model id used to condense the dialogue")
     parser.add_argument("--out-dir", default=None, help="Directory for the downloaded track (default: <dialogue dir>/audio)")
     args = parser.parse_args()
 
@@ -249,6 +300,8 @@ def main() -> None:
         language_code=args.language_code,
         target_duration_seconds=_resolve_target_duration(args),
         num_shots=args.num_shots,
+        condense_dialogue=not args.no_condense,
+        model=args.model,
     )
     track = asyncio.run(generate_audio_track(request, out_dir=out_dir))
 

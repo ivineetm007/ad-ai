@@ -139,6 +139,15 @@ class AudioTrackRequest(BaseModel):
         description=f"Alternative to target_duration_seconds: the ad has this many "
         f"{SHOT_DURATION_SECONDS:g}s shots",
     )
+    condense_dialogue: bool = Field(
+        default=True,
+        description="Shorten the dialogue with an LLM when it cannot fit the "
+        "target duration at a natural speaking pace",
+    )
+    model: str = Field(
+        default=DEFAULT_ROUTER_MODEL,
+        description="OpenRouter model id used to condense the dialogue",
+    )
 
     @model_validator(mode="after")
     def _single_duration_source(self) -> "AudioTrackRequest":
